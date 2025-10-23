@@ -1,0 +1,90 @@
+#!/usr/bin/env node
+import path from 'path';
+import fs from 'fs';
+import yargs from 'yargs';
+import { hideBin } from 'yargs/helpers';
+import { runMadgeAndGetAbsoluteMap } from '../src/runMadge.js';
+import { reverseDepMap } from '../src/reverseDepMap.js';
+
+(async () => {
+  const argv = yargs(hideBin(process.argv))
+    .option('src', {
+      type: 'string',
+      demandOption: true,
+      describe: 'Source dir or glob (comma-separated for multiple)',
+    })
+    .option('tsconfig', { type: 'string', describe: 'Path to tsconfig.json' })
+    .option('extensions', {
+      type: 'string',
+      default: 'ts,tsx,js,jsx',
+      describe: 'Comma-separated file extensions',
+    })
+    .option('includeNpm', {
+      type: 'boolean',
+      default: false,
+      describe: 'Include node_modules deps',
+    })
+    .option('ignore', {
+      type: 'string',
+      describe:
+        'Comma-separated folder patterns to exclude (supports * wildcards)',
+    })
+    .option('baseDir', {
+      type: 'string',
+      default: process.cwd(),
+      describe: 'Base folder for absolute paths',
+    })
+    .option('output', {
+      type: 'string',
+      default: 'deps.json',
+      describe: 'Output JSON file for dependencies',
+    })
+    .option('reverseOutput', {
+      type: 'string',
+      default: 'dependents.json',
+      describe: 'Output JSON file for reverse dependencies',
+    })
+    .help().argv;
+
+  const src = argv.src.includes(',')
+    ? argv.src.split(',').map((s) => s.trim())
+    : argv.src;
+  const extensions = argv.extensions.split(',').map((s) => s.trim());
+  const ignoreFolders = argv.ignore
+    ? argv.ignore.split(',').map((s) => s.trim())
+    : [];
+
+  // Create exclude pattern from ignore patterns
+  let excludeRegExp;
+  if (ignoreFolders.length > 0) {
+    excludeRegExp = ignoreFolders.map((folder) => {
+      const cleaned = folder.replace(/^\/+|\/+$/g, '');
+      const escaped = cleaned.replace(/[.+?^${}()|[\]\\]/g, '\\$&');
+      const pattern = escaped.replace(/\*/g, '.*');
+      return pattern;
+    });
+  }
+
+  const depsMap = await runMadgeAndGetAbsoluteMap({
+    src,
+    tsConfig: argv.tsconfig,
+    fileExtensions: extensions,
+    includeNpm: argv.includeNpm,
+    excludeRegExp,
+    baseDir: path.resolve(argv.baseDir),
+  });
+
+  // Write forward dependencies (file -> files it imports)
+  const depsPath = path.resolve(argv.output);
+  fs.writeFileSync(depsPath, JSON.stringify(depsMap, null, 2));
+  console.log(`✓ Wrote dependencies to ${depsPath}`);
+
+  // Generate and write reverse dependencies (file -> files that import it)
+  const reverseDepsMap = reverseDepMap(depsMap);
+  const reverseDepsPath = path.resolve(argv.reverseOutput);
+  fs.writeFileSync(reverseDepsPath, JSON.stringify(reverseDepsMap, null, 2));
+  console.log(`✓ Wrote dependents to ${reverseDepsPath}`);
+})().catch((err) => {
+  console.error('wbi-map error:', err?.message || err);
+  process.exit(1);
+});

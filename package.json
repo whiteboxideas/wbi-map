@@ -1,0 +1,30 @@
+{
+  "name": "wbi-map",
+  "version": "1.0.0",
+  "description": "Run Madge programmatically and output absolute-path dependency JSON.",
+  "main": "src/wbiMap.js",
+  "exports": {
+    ".": "./src/wbiMap.js",
+    "./generateDependencyMaps": "./src/generateDependencyMaps.js",
+    "./runMadge": "./src/runMadge.js",
+    "./reverseDepMap": "./src/reverseDepMap.js",
+    "./ensureAbsolute": "./src/ensureAbsolute.js"
+  },
+  "bin": {
+    "wbi-map": "bin/wbi-map"
+  },
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "test": "NODE_OPTIONS=--experimental-vm-modules jest",
+    "test:watch": "NODE_OPTIONS=--experimental-vm-modules jest --watch",
+    "map:example": "wbi-map --src apps/tow/src --tsconfig apps/tow/tsconfig.json --extensions ts,tsx,js,jsx --output deps.json --reverseOutput dependents.json --baseDir ."
+  },
+  "dependencies": {
+    "madge": "^6.1.0",
+    "yargs": "^17.7.2"
+  },
+  "devDependencies": {
+    "jest": "^29.7.0"
+  }
+}
